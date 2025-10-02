@@ -34,6 +34,7 @@ contract PolyPuls3 is Initializable, UUPSUpgradeable, OwnableUpgradeable {
         string description;
         uint256 createdAt;
         bool isActive;
+        string tags;
     }
 
     struct Survey {
@@ -243,8 +244,9 @@ contract PolyPuls3 is Initializable, UUPSUpgradeable, OwnableUpgradeable {
      * @dev Create a new project
      * @param _name Project name
      * @param _description Project description
+     * @param _tags Project tags (comma-separated)
      */
-    function createProject(string calldata _name, string calldata _description) external {
+    function createProject(string calldata _name, string calldata _description, string calldata _tags) external {
         require(bytes(_name).length > 0, "Project name cannot be empty");
 
         uint256 projectId = projectCount++;
@@ -254,6 +256,7 @@ contract PolyPuls3 is Initializable, UUPSUpgradeable, OwnableUpgradeable {
             creator: msg.sender,
             name: _name,
             description: _description,
+            tags: _tags,
             createdAt: block.timestamp,
             isActive: true
         });
