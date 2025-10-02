@@ -1,7 +1,11 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.21;
 
-contract PolyPuls3 {
+import "@openzeppelin/contracts-upgradeable/proxy/utils/Initializable.sol";
+import "@openzeppelin/contracts-upgradeable/proxy/utils/UUPSUpgradeable.sol";
+import "@openzeppelin/contracts-upgradeable/access/OwnableUpgradeable.sol";
+
+contract PolyPuls3 is Initializable, UUPSUpgradeable, OwnableUpgradeable {
     // Structs
     struct Poll {
         uint256 id;
@@ -78,6 +82,24 @@ contract PolyPuls3 {
     event SurveyCreated(uint256 indexed surveyId, address indexed creator, uint256 indexed projectId, string title);
     event SurveyResponseSubmitted(uint256 indexed surveyId, address indexed respondent);
     event SurveyRewardClaimed(uint256 indexed surveyId, address indexed respondent, uint256 amount);
+
+    /// @custom:oz-upgrades-unsafe-allow constructor
+    constructor() {
+        _disableInitializers();
+    }
+
+    /**
+     * @dev Initialize the contract (replaces constructor for upgradeable contracts)
+     */
+    function initialize() public initializer {
+        __Ownable_init(msg.sender);
+        __UUPSUpgradeable_init();
+    }
+
+    /**
+     * @dev Required by the UUPS proxy pattern
+     */
+    function _authorizeUpgrade(address newImplementation) internal override onlyOwner {}
 
     // Modifiers
     modifier pollExists(uint256 _pollId) {
