@@ -7,7 +7,7 @@ dotenv.config({ path: "./.env" });
 
 /** @type import('hardhat/config').HardhatUserConfig */
 const config = {
-  solidity: "0.8.21",
+  solidity: "0.8.22",
   networks: {
     hardhat: {
       loggingEnabled: false

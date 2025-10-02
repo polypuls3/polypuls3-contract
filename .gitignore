@@ -12,3 +12,12 @@ node_modules
 # solidity-coverage files
 /coverage
 /coverage.json
+
+.openzeppelin/
+.nomic/
+.hardhat/
+.husky/
+.vscode/
+.idea/
+.DS_Store
+.env
