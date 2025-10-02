@@ -79,7 +79,7 @@ contract PolyPuls3 is Initializable, UUPSUpgradeable, OwnableUpgradeable {
     event PollCreated(uint256 indexed pollId, address indexed creator, string question, uint256 rewardPool);
     event PollResponseSubmitted(uint256 indexed pollId, address indexed respondent, uint256 optionIndex);
     event RewardClaimed(uint256 indexed pollId, address indexed respondent, uint256 amount);
-    event ProjectCreated(uint256 indexed projectId, address indexed creator, string name);
+    event ProjectCreated(uint256 indexed projectId, address indexed creator, string name, string description, string tags);
     event SurveyCreated(uint256 indexed surveyId, address indexed creator, uint256 indexed projectId, string title);
     event SurveyResponseSubmitted(uint256 indexed surveyId, address indexed respondent);
     event SurveyRewardClaimed(uint256 indexed surveyId, address indexed respondent, uint256 amount);
@@ -261,7 +261,7 @@ contract PolyPuls3 is Initializable, UUPSUpgradeable, OwnableUpgradeable {
             isActive: true
         });
 
-        emit ProjectCreated(projectId, msg.sender, _name);
+        emit ProjectCreated(projectId, msg.sender, _name, _description, _tags);
     }
 
     /**
