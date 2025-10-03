@@ -17,6 +17,10 @@ contract PolyPuls3 is Initializable, UUPSUpgradeable, OwnableUpgradeable {
         uint256 rewardPool;
         bool isActive;
         uint256 totalResponses;
+        string category;
+        uint256 projectId;
+        string votingType;
+        string visibility;
     }
 
     struct PollResponse {
@@ -131,15 +135,26 @@ contract PolyPuls3 is Initializable, UUPSUpgradeable, OwnableUpgradeable {
      * @param _question The poll question
      * @param _options Array of option strings
      * @param _durationInDays Duration of poll in days
+     * @param _category Poll category
+     * @param _projectId Associated project ID (0 for none)
+     * @param _votingType Voting type (single, multiple, ranked)
+     * @param _visibility Visibility setting (public, private, token-gated)
      */
     function createPoll(
         string calldata _question,
         string[] calldata _options,
-        uint256 _durationInDays
+        uint256 _durationInDays,
+        string calldata _category,
+        uint256 _projectId,
+        string calldata _votingType,
+        string calldata _visibility
     ) external payable {
         require(_options.length >= 2, "Poll must have at least 2 options");
         require(_options.length <= 10, "Poll cannot have more than 10 options");
         require(_durationInDays > 0, "Duration must be greater than 0");
+        if (_projectId > 0) {
+            require(_projectId < projectCount, "Project does not exist");
+        }
 
         uint256 pollId = pollCount++;
 
@@ -152,7 +167,11 @@ contract PolyPuls3 is Initializable, UUPSUpgradeable, OwnableUpgradeable {
             expiresAt: block.timestamp + (_durationInDays * 1 days),
             rewardPool: msg.value,
             isActive: true,
-            totalResponses: 0
+            totalResponses: 0,
+            category: _category,
+            projectId: _projectId,
+            votingType: _votingType,
+            visibility: _visibility
         });
 
         emit PollCreated(pollId, msg.sender, _question, msg.value);
