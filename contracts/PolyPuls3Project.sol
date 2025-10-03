@@ -46,14 +46,14 @@ contract PolyPuls3Project is Initializable, UUPSUpgradeable, OwnableUpgradeable 
     /**
      * @dev Create a new project
      */
-    function createProject(string calldata _name, string calldata _description, string calldata _tags) external returns (uint256) {
+    function createProject(address _creator, string calldata _name, string calldata _description, string calldata _tags) external returns (uint256) {
         require(bytes(_name).length > 0, "Project name cannot be empty");
 
         uint256 projectId = projectCount++;
 
         projects[projectId] = Project({
             id: projectId,
-            creator: msg.sender,
+            creator: _creator,
             name: _name,
             description: _description,
             tags: _tags,
@@ -61,7 +61,7 @@ contract PolyPuls3Project is Initializable, UUPSUpgradeable, OwnableUpgradeable 
             isActive: true
         });
 
-        emit ProjectCreated(projectId, msg.sender, _name, _description, _tags);
+        emit ProjectCreated(projectId, _creator, _name, _description, _tags);
         return projectId;
     }
 
@@ -83,9 +83,9 @@ contract PolyPuls3Project is Initializable, UUPSUpgradeable, OwnableUpgradeable 
     /**
      * @dev Deactivate a project (only creator)
      */
-    function deactivateProject(uint256 _projectId) external {
+    function deactivateProject(address _caller, uint256 _projectId) external {
         require(_projectId < projectCount, "Project does not exist");
-        require(projects[_projectId].creator == msg.sender, "Only creator can deactivate");
+        require(projects[_projectId].creator == _caller, "Only creator can deactivate");
         projects[_projectId].isActive = false;
     }
 }

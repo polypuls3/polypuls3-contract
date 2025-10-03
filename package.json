@@ -2,7 +2,8 @@
   "name": "hardhat-project",
   "license": "MIT",
   "scripts": {
-    "get-child-addresses": "npx hardhat run scripts/get_child_addresses.js --network polygonAmoy"
+    "get-child-addresses": "npx hardhat run scripts/get_child_addresses.js --network polygonAmoy",
+    "upgrade-modular": "mkdir -p upgrade_logs && npx hardhat run scripts/upgrade_modular.js --network polygonAmoy | tee upgrade_logs/upgrade_$(date +%Y%m%d_%H%M%S).log"
   },
   "devDependencies": {
     "@nomicfoundation/hardhat-toolbox": "^4.0.0",

@@ -75,6 +75,7 @@ contract PolyPuls3Survey is Initializable, UUPSUpgradeable, OwnableUpgradeable {
      * @dev Create a new survey
      */
     function createSurvey(
+        address _creator,
         uint256 _projectId,
         string calldata _title,
         string calldata _description,
@@ -89,7 +90,7 @@ contract PolyPuls3Survey is Initializable, UUPSUpgradeable, OwnableUpgradeable {
 
         surveys[surveyId] = Survey({
             id: surveyId,
-            creator: msg.sender,
+            creator: _creator,
             projectId: _projectId,
             title: _title,
             description: _description,
@@ -101,40 +102,40 @@ contract PolyPuls3Survey is Initializable, UUPSUpgradeable, OwnableUpgradeable {
             totalResponses: 0
         });
 
-        emit SurveyCreated(surveyId, msg.sender, _projectId, _title);
+        emit SurveyCreated(surveyId, _creator, _projectId, _title);
         return surveyId;
     }
 
     /**
      * @dev Submit a response to a survey
      */
-    function respondToSurvey(uint256 _surveyId, string[] calldata _answers)
+    function respondToSurvey(address _respondent, uint256 _surveyId, string[] calldata _answers)
         external
         surveyExists(_surveyId)
         surveyActive(_surveyId)
     {
         require(_answers.length == surveys[_surveyId].questions.length, "Answer count must match question count");
-        require(surveyResponses[_surveyId][msg.sender].timestamp == 0, "Already responded to this survey");
+        require(surveyResponses[_surveyId][_respondent].timestamp == 0, "Already responded to this survey");
 
-        surveyResponses[_surveyId][msg.sender] = SurveyResponse({
+        surveyResponses[_surveyId][_respondent] = SurveyResponse({
             surveyId: _surveyId,
-            respondent: msg.sender,
+            respondent: _respondent,
             answers: _answers,
             timestamp: block.timestamp,
             rewardClaimed: false
         });
 
-        surveyRespondents[_surveyId].push(msg.sender);
+        surveyRespondents[_surveyId].push(_respondent);
         surveys[_surveyId].totalResponses++;
 
-        emit SurveyResponseSubmitted(_surveyId, msg.sender);
+        emit SurveyResponseSubmitted(_surveyId, _respondent);
     }
 
     /**
      * @dev Claim reward for completing a survey
      */
-    function claimSurveyReward(uint256 _surveyId) external surveyExists(_surveyId) {
-        SurveyResponse storage response = surveyResponses[_surveyId][msg.sender];
+    function claimSurveyReward(address _claimer, uint256 _surveyId) external surveyExists(_surveyId) {
+        SurveyResponse storage response = surveyResponses[_surveyId][_claimer];
         require(response.timestamp > 0, "No response found");
         require(!response.rewardClaimed, "Reward already claimed");
         require(block.timestamp >= surveys[_surveyId].expiresAt, "Survey has not ended yet");
@@ -145,10 +146,10 @@ contract PolyPuls3Survey is Initializable, UUPSUpgradeable, OwnableUpgradeable {
         uint256 rewardAmount = survey.rewardPool / survey.totalResponses;
         response.rewardClaimed = true;
 
-        (bool success, ) = msg.sender.call{value: rewardAmount}("");
+        (bool success, ) = _claimer.call{value: rewardAmount}("");
         require(success, "Reward transfer failed");
 
-        emit SurveyRewardClaimed(_surveyId, msg.sender, rewardAmount);
+        emit SurveyRewardClaimed(_surveyId, _claimer, rewardAmount);
     }
 
     /**
@@ -180,8 +181,8 @@ contract PolyPuls3Survey is Initializable, UUPSUpgradeable, OwnableUpgradeable {
     /**
      * @dev Deactivate a survey (only creator)
      */
-    function deactivateSurvey(uint256 _surveyId) external surveyExists(_surveyId) {
-        require(surveys[_surveyId].creator == msg.sender, "Only creator can deactivate");
+    function deactivateSurvey(address _caller, uint256 _surveyId) external surveyExists(_surveyId) {
+        require(surveys[_surveyId].creator == _caller, "Only creator can deactivate");
         surveys[_surveyId].isActive = false;
     }
 }

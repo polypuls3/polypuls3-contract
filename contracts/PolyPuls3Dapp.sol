@@ -82,6 +82,7 @@ contract PolyPuls3Dapp is Initializable, UUPSUpgradeable, OwnableUpgradeable {
         }
 
         return pollContract.createPoll{value: msg.value}(
+            msg.sender,
             _question,
             _options,
             _durationInDays,
@@ -96,14 +97,14 @@ contract PolyPuls3Dapp is Initializable, UUPSUpgradeable, OwnableUpgradeable {
      * @dev Submit a response to a poll
      */
     function respondToPoll(uint256 _pollId, uint256 _optionIndex) external {
-        pollContract.respondToPoll(_pollId, _optionIndex);
+        pollContract.respondToPoll(msg.sender, _pollId, _optionIndex);
     }
 
     /**
      * @dev Claim poll reward
      */
     function claimPollReward(uint256 _pollId) external {
-        pollContract.claimPollReward(_pollId);
+        pollContract.claimPollReward(msg.sender, _pollId);
     }
 
     /**
@@ -131,7 +132,7 @@ contract PolyPuls3Dapp is Initializable, UUPSUpgradeable, OwnableUpgradeable {
      * @dev Deactivate a poll
      */
     function deactivatePoll(uint256 _pollId) external {
-        pollContract.deactivatePoll(_pollId);
+        pollContract.deactivatePoll(msg.sender, _pollId);
     }
 
     /**
@@ -157,6 +158,7 @@ contract PolyPuls3Dapp is Initializable, UUPSUpgradeable, OwnableUpgradeable {
         require(projectContract.projectExists(_projectId), "Project does not exist");
 
         return surveyContract.createSurvey{value: msg.value}(
+            msg.sender,
             _projectId,
             _title,
             _description,
@@ -169,14 +171,14 @@ contract PolyPuls3Dapp is Initializable, UUPSUpgradeable, OwnableUpgradeable {
      * @dev Submit a response to a survey
      */
     function respondToSurvey(uint256 _surveyId, string[] calldata _answers) external {
-        surveyContract.respondToSurvey(_surveyId, _answers);
+        surveyContract.respondToSurvey(msg.sender, _surveyId, _answers);
     }
 
     /**
      * @dev Claim survey reward
      */
     function claimSurveyReward(uint256 _surveyId) external {
-        surveyContract.claimSurveyReward(_surveyId);
+        surveyContract.claimSurveyReward(msg.sender, _surveyId);
     }
 
     /**
@@ -208,7 +210,7 @@ contract PolyPuls3Dapp is Initializable, UUPSUpgradeable, OwnableUpgradeable {
      * @dev Deactivate a survey
      */
     function deactivateSurvey(uint256 _surveyId) external {
-        surveyContract.deactivateSurvey(_surveyId);
+        surveyContract.deactivateSurvey(msg.sender, _surveyId);
     }
 
     /**
@@ -228,7 +230,7 @@ contract PolyPuls3Dapp is Initializable, UUPSUpgradeable, OwnableUpgradeable {
         string calldata _description,
         string calldata _tags
     ) external returns (uint256) {
-        return projectContract.createProject(_name, _description, _tags);
+        return projectContract.createProject(msg.sender, _name, _description, _tags);
     }
 
     /**
@@ -242,7 +244,7 @@ contract PolyPuls3Dapp is Initializable, UUPSUpgradeable, OwnableUpgradeable {
      * @dev Deactivate a project
      */
     function deactivateProject(uint256 _projectId) external {
-        projectContract.deactivateProject(_projectId);
+        projectContract.deactivateProject(msg.sender, _projectId);
     }
 
     /**

@@ -78,6 +78,7 @@ contract PolyPuls3Poll is Initializable, UUPSUpgradeable, OwnableUpgradeable {
      * @dev Creates a new poll with reward pool
      */
     function createPoll(
+        address _creator,
         string calldata _question,
         string[] calldata _options,
         uint256 _durationInDays,
@@ -94,7 +95,7 @@ contract PolyPuls3Poll is Initializable, UUPSUpgradeable, OwnableUpgradeable {
 
         polls[pollId] = Poll({
             id: pollId,
-            creator: msg.sender,
+            creator: _creator,
             question: _question,
             options: _options,
             createdAt: block.timestamp,
@@ -108,41 +109,41 @@ contract PolyPuls3Poll is Initializable, UUPSUpgradeable, OwnableUpgradeable {
             visibility: _visibility
         });
 
-        emit PollCreated(pollId, msg.sender, _question, msg.value);
+        emit PollCreated(pollId, _creator, _question, msg.value);
         return pollId;
     }
 
     /**
      * @dev Submit a response to a poll
      */
-    function respondToPoll(uint256 _pollId, uint256 _optionIndex)
+    function respondToPoll(address _respondent, uint256 _pollId, uint256 _optionIndex)
         external
         pollExists(_pollId)
         pollActive(_pollId)
     {
         require(_optionIndex < polls[_pollId].options.length, "Invalid option index");
-        require(pollResponses[_pollId][msg.sender].timestamp == 0, "Already responded to this poll");
+        require(pollResponses[_pollId][_respondent].timestamp == 0, "Already responded to this poll");
 
-        pollResponses[_pollId][msg.sender] = PollResponse({
+        pollResponses[_pollId][_respondent] = PollResponse({
             pollId: _pollId,
-            respondent: msg.sender,
+            respondent: _respondent,
             optionIndex: _optionIndex,
             timestamp: block.timestamp,
             rewardClaimed: false
         });
 
-        pollRespondents[_pollId].push(msg.sender);
+        pollRespondents[_pollId].push(_respondent);
         pollOptionVotes[_pollId][_optionIndex]++;
         polls[_pollId].totalResponses++;
 
-        emit PollResponseSubmitted(_pollId, msg.sender, _optionIndex);
+        emit PollResponseSubmitted(_pollId, _respondent, _optionIndex);
     }
 
     /**
      * @dev Claim reward for participating in a poll
      */
-    function claimPollReward(uint256 _pollId) external pollExists(_pollId) {
-        PollResponse storage response = pollResponses[_pollId][msg.sender];
+    function claimPollReward(address _claimer, uint256 _pollId) external pollExists(_pollId) {
+        PollResponse storage response = pollResponses[_pollId][_claimer];
         require(response.timestamp > 0, "No response found");
         require(!response.rewardClaimed, "Reward already claimed");
         require(block.timestamp >= polls[_pollId].expiresAt, "Poll has not ended yet");
@@ -153,10 +154,10 @@ contract PolyPuls3Poll is Initializable, UUPSUpgradeable, OwnableUpgradeable {
         uint256 rewardAmount = poll.rewardPool / poll.totalResponses;
         response.rewardClaimed = true;
 
-        (bool success, ) = msg.sender.call{value: rewardAmount}("");
+        (bool success, ) = _claimer.call{value: rewardAmount}("");
         require(success, "Reward transfer failed");
 
-        emit RewardClaimed(_pollId, msg.sender, rewardAmount);
+        emit RewardClaimed(_pollId, _claimer, rewardAmount);
     }
 
     /**
@@ -190,8 +191,8 @@ contract PolyPuls3Poll is Initializable, UUPSUpgradeable, OwnableUpgradeable {
     /**
      * @dev Deactivate a poll (only creator)
      */
-    function deactivatePoll(uint256 _pollId) external pollExists(_pollId) {
-        require(polls[_pollId].creator == msg.sender, "Only creator can deactivate");
+    function deactivatePoll(address _caller, uint256 _pollId) external pollExists(_pollId) {
+        require(polls[_pollId].creator == _caller, "Only creator can deactivate");
         polls[_pollId].isActive = false;
     }
 }
