@@ -1,6 +1,9 @@
 {
   "name": "hardhat-project",
   "license": "MIT",
+  "scripts": {
+    "get-child-addresses": "npx hardhat run scripts/get_child_addresses.js --network polygonAmoy"
+  },
   "devDependencies": {
     "@nomicfoundation/hardhat-toolbox": "^4.0.0",
     "@openzeppelin/contracts-upgradeable": "^5.4.0",
