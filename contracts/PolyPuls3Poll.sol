@@ -6,6 +6,14 @@ import "@openzeppelin/contracts-upgradeable/proxy/utils/UUPSUpgradeable.sol";
 import "@openzeppelin/contracts-upgradeable/access/OwnableUpgradeable.sol";
 
 contract PolyPuls3Poll is Initializable, UUPSUpgradeable, OwnableUpgradeable {
+    // Enums
+    enum PollStatus {
+        ACTIVE,              // Voting is active
+        ENDED,               // Voting ended, claiming not yet enabled
+        CLAIMING_ENABLED,    // Voting ended, claiming is enabled
+        CLAIMING_DISABLED    // Voting ended, claiming is disabled
+    }
+
     // Structs
     struct Poll {
         uint256 id;
@@ -15,12 +23,13 @@ contract PolyPuls3Poll is Initializable, UUPSUpgradeable, OwnableUpgradeable {
         uint256 createdAt;
         uint256 expiresAt;
         uint256 rewardPool;
-        bool isActive;
+        bool isActive;       // Kept for backwards compatibility
         uint256 totalResponses;
         string category;
         uint256 projectId;
         string votingType;
         string visibility;
+        PollStatus status;   // New dedicated status field
     }
 
     struct PollResponse {
@@ -43,6 +52,7 @@ contract PolyPuls3Poll is Initializable, UUPSUpgradeable, OwnableUpgradeable {
     event PollCreated(uint256 indexed pollId, address indexed creator, string question, uint256 rewardPool);
     event PollResponseSubmitted(uint256 indexed pollId, address indexed respondent, uint256 optionIndex);
     event RewardClaimed(uint256 indexed pollId, address indexed respondent, uint256 amount);
+    event PollStatusChanged(uint256 indexed pollId, PollStatus newStatus);
 
     /// @custom:oz-upgrades-unsafe-allow constructor
     constructor() {
@@ -69,8 +79,7 @@ contract PolyPuls3Poll is Initializable, UUPSUpgradeable, OwnableUpgradeable {
     }
 
     modifier pollActive(uint256 _pollId) {
-        require(polls[_pollId].isActive, "Poll is not active");
-        require(block.timestamp < polls[_pollId].expiresAt, "Poll has expired");
+        require(polls[_pollId].status == PollStatus.ACTIVE, "Poll is not active for voting");
         _;
     }
 
@@ -106,7 +115,8 @@ contract PolyPuls3Poll is Initializable, UUPSUpgradeable, OwnableUpgradeable {
             category: _category,
             projectId: _projectId,
             votingType: _votingType,
-            visibility: _visibility
+            visibility: _visibility,
+            status: PollStatus.ACTIVE
         });
 
         emit PollCreated(pollId, _creator, _question, msg.value);
@@ -141,11 +151,11 @@ contract PolyPuls3Poll is Initializable, UUPSUpgradeable, OwnableUpgradeable {
 
     /**
      * @dev Claim reward for participating in a poll
-     * @notice Claiming is controlled by the poll's isActive flag (set by admin/creator)
+     * @notice Claiming is controlled by the poll's status (must be CLAIMING_ENABLED)
      */
     function claimPollReward(address _claimer, uint256 _pollId) external pollExists(_pollId) {
         Poll storage poll = polls[_pollId];
-        require(poll.isActive, "Claiming is not enabled for this poll");
+        require(poll.status == PollStatus.CLAIMING_ENABLED, "Claiming is not enabled for this poll");
 
         PollResponse storage response = pollResponses[_pollId][_claimer];
         require(response.timestamp > 0, "No response found");
@@ -190,18 +200,88 @@ contract PolyPuls3Poll is Initializable, UUPSUpgradeable, OwnableUpgradeable {
     }
 
     /**
-     * @dev Activate a poll (only creator) - enables claiming
+     * @dev End voting for a poll (only creator)
+     * @notice Transitions poll from ACTIVE to ENDED
+     */
+    function endVoting(address _caller, uint256 _pollId) external pollExists(_pollId) {
+        require(polls[_pollId].creator == _caller, "Only creator can end voting");
+        require(polls[_pollId].status == PollStatus.ACTIVE, "Poll must be active");
+
+        polls[_pollId].status = PollStatus.ENDED;
+        polls[_pollId].isActive = false; // For backwards compatibility
+
+        emit PollStatusChanged(_pollId, PollStatus.ENDED);
+    }
+
+    /**
+     * @dev Enable claiming for a poll (only creator)
+     * @notice Can be called from ENDED or CLAIMING_DISABLED status
+     */
+    function enableClaiming(address _caller, uint256 _pollId) external pollExists(_pollId) {
+        require(polls[_pollId].creator == _caller, "Only creator can enable claiming");
+        PollStatus currentStatus = polls[_pollId].status;
+        require(
+            currentStatus == PollStatus.ENDED || currentStatus == PollStatus.CLAIMING_DISABLED,
+            "Can only enable claiming from ENDED or CLAIMING_DISABLED status"
+        );
+
+        polls[_pollId].status = PollStatus.CLAIMING_ENABLED;
+
+        emit PollStatusChanged(_pollId, PollStatus.CLAIMING_ENABLED);
+    }
+
+    /**
+     * @dev Disable claiming for a poll (only creator)
+     * @notice Can be called from ENDED or CLAIMING_ENABLED status
+     */
+    function disableClaiming(address _caller, uint256 _pollId) external pollExists(_pollId) {
+        require(polls[_pollId].creator == _caller, "Only creator can disable claiming");
+        PollStatus currentStatus = polls[_pollId].status;
+        require(
+            currentStatus == PollStatus.ENDED || currentStatus == PollStatus.CLAIMING_ENABLED,
+            "Can only disable claiming from ENDED or CLAIMING_ENABLED status"
+        );
+
+        polls[_pollId].status = PollStatus.CLAIMING_DISABLED;
+
+        emit PollStatusChanged(_pollId, PollStatus.CLAIMING_DISABLED);
+    }
+
+    /**
+     * @dev Get poll status
+     */
+    function getPollStatus(uint256 _pollId) external view pollExists(_pollId) returns (PollStatus) {
+        return polls[_pollId].status;
+    }
+
+    // Legacy functions for backwards compatibility
+    /**
+     * @dev Activate a poll (only creator)
+     * @notice Legacy function - prefer using enableClaiming instead
      */
     function activatePoll(address _caller, uint256 _pollId) external pollExists(_pollId) {
         require(polls[_pollId].creator == _caller, "Only creator can activate");
+        PollStatus currentStatus = polls[_pollId].status;
+        if (currentStatus == PollStatus.ENDED || currentStatus == PollStatus.CLAIMING_DISABLED) {
+            polls[_pollId].status = PollStatus.CLAIMING_ENABLED;
+            emit PollStatusChanged(_pollId, PollStatus.CLAIMING_ENABLED);
+        }
         polls[_pollId].isActive = true;
     }
 
     /**
-     * @dev Deactivate a poll (only creator) - disables claiming
+     * @dev Deactivate a poll (only creator)
+     * @notice Legacy function - prefer using disableClaiming or endVoting instead
      */
     function deactivatePoll(address _caller, uint256 _pollId) external pollExists(_pollId) {
         require(polls[_pollId].creator == _caller, "Only creator can deactivate");
+        PollStatus currentStatus = polls[_pollId].status;
+        if (currentStatus == PollStatus.ACTIVE) {
+            polls[_pollId].status = PollStatus.ENDED;
+        } else if (currentStatus == PollStatus.CLAIMING_ENABLED) {
+            polls[_pollId].status = PollStatus.CLAIMING_DISABLED;
+        }
         polls[_pollId].isActive = false;
+        emit PollStatusChanged(_pollId, polls[_pollId].status);
     }
 }

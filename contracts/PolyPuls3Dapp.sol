@@ -129,7 +129,36 @@ contract PolyPuls3Dapp is Initializable, UUPSUpgradeable, OwnableUpgradeable {
     }
 
     /**
+     * @dev End voting for a poll
+     */
+    function endVoting(uint256 _pollId) external {
+        pollContract.endVoting(msg.sender, _pollId);
+    }
+
+    /**
+     * @dev Enable claiming for a poll
+     */
+    function enableClaiming(uint256 _pollId) external {
+        pollContract.enableClaiming(msg.sender, _pollId);
+    }
+
+    /**
+     * @dev Disable claiming for a poll
+     */
+    function disableClaiming(uint256 _pollId) external {
+        pollContract.disableClaiming(msg.sender, _pollId);
+    }
+
+    /**
+     * @dev Get poll status
+     */
+    function getPollStatus(uint256 _pollId) external view returns (PolyPuls3Poll.PollStatus) {
+        return pollContract.getPollStatus(_pollId);
+    }
+
+    /**
      * @dev Activate a poll (enables claiming)
+     * @notice Legacy function - prefer using enableClaiming instead
      */
     function activatePoll(uint256 _pollId) external {
         pollContract.activatePoll(msg.sender, _pollId);
@@ -137,6 +166,7 @@ contract PolyPuls3Dapp is Initializable, UUPSUpgradeable, OwnableUpgradeable {
 
     /**
      * @dev Deactivate a poll (disables claiming)
+     * @notice Legacy function - prefer using disableClaiming or endVoting instead
      */
     function deactivatePoll(uint256 _pollId) external {
         pollContract.deactivatePoll(msg.sender, _pollId);
