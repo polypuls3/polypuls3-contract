@@ -129,7 +129,14 @@ contract PolyPuls3Dapp is Initializable, UUPSUpgradeable, OwnableUpgradeable {
     }
 
     /**
-     * @dev Deactivate a poll
+     * @dev Activate a poll (enables claiming)
+     */
+    function activatePoll(uint256 _pollId) external {
+        pollContract.activatePoll(msg.sender, _pollId);
+    }
+
+    /**
+     * @dev Deactivate a poll (disables claiming)
      */
     function deactivatePoll(uint256 _pollId) external {
         pollContract.deactivatePoll(msg.sender, _pollId);

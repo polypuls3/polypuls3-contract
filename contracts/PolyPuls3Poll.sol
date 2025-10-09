@@ -141,14 +141,15 @@ contract PolyPuls3Poll is Initializable, UUPSUpgradeable, OwnableUpgradeable {
 
     /**
      * @dev Claim reward for participating in a poll
+     * @notice Claiming is controlled by the poll's isActive flag (set by admin/creator)
      */
     function claimPollReward(address _claimer, uint256 _pollId) external pollExists(_pollId) {
+        Poll storage poll = polls[_pollId];
+        require(poll.isActive, "Claiming is not enabled for this poll");
+
         PollResponse storage response = pollResponses[_pollId][_claimer];
         require(response.timestamp > 0, "No response found");
         require(!response.rewardClaimed, "Reward already claimed");
-        require(block.timestamp >= polls[_pollId].expiresAt, "Poll has not ended yet");
-
-        Poll storage poll = polls[_pollId];
         require(poll.rewardPool > 0, "No rewards available");
 
         uint256 rewardAmount = poll.rewardPool / poll.totalResponses;
@@ -189,7 +190,15 @@ contract PolyPuls3Poll is Initializable, UUPSUpgradeable, OwnableUpgradeable {
     }
 
     /**
-     * @dev Deactivate a poll (only creator)
+     * @dev Activate a poll (only creator) - enables claiming
+     */
+    function activatePoll(address _caller, uint256 _pollId) external pollExists(_pollId) {
+        require(polls[_pollId].creator == _caller, "Only creator can activate");
+        polls[_pollId].isActive = true;
+    }
+
+    /**
+     * @dev Deactivate a poll (only creator) - disables claiming
      */
     function deactivatePoll(address _caller, uint256 _pollId) external pollExists(_pollId) {
         require(polls[_pollId].creator == _caller, "Only creator can deactivate");
