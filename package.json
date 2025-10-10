@@ -3,7 +3,9 @@
   "license": "MIT",
   "scripts": {
     "get-child-addresses": "npx hardhat run scripts/get_child_addresses.js --network polygonAmoy",
-    "upgrade-modular": "mkdir -p upgrade_logs && npx hardhat run scripts/upgrade_modular.js --network polygonAmoy | tee upgrade_logs/upgrade_$(date +%Y%m%d_%H%M%S).log"
+    "deploy-modular": "mkdir -p upgrade_logs && npx hardhat run scripts/deploy_modular.js --network polygonAmoy | tee upgrade_logs/upgrade_$(date +%Y%m%d_%H%M%S).log",
+    "upgrade-modular": "mkdir -p upgrade_logs && npx hardhat run scripts/upgrade_modular.js --network polygonAmoy | tee upgrade_logs/upgrade_$(date +%Y%m%d_%H%M%S).log",
+    "deploy-treasury": "npx hardhat run scripts/deploy_treasury.js --network polygonAmoy | tee upgrade_logs/upgrade_$(date +%Y%m%d_%H%M%S).log"
   },
   "devDependencies": {
     "@nomicfoundation/hardhat-toolbox": "^4.0.0",
@@ -11,6 +13,6 @@
     "@openzeppelin/hardhat-upgrades": "^3.9.1",
     "dotenv": "^16.3.1",
     "hardhat": "^2.19.1",
-    "hardhat-ethernal": "^3.2.5"
+    "hardhat-ethernal": "^3.2.5"  
   }
 }

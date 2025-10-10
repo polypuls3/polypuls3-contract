@@ -157,6 +157,41 @@ contract PolyPuls3Dapp is Initializable, UUPSUpgradeable, OwnableUpgradeable {
     }
 
     /**
+     * @dev Close a poll and transfer platform fee to treasury
+     */
+    function closePoll(uint256 _pollId) external {
+        pollContract.closePoll(_pollId);
+    }
+
+    /**
+     * @dev Update platform fee percentage (owner only)
+     */
+    function updatePlatformFee(uint256 _newFeePercentage) external onlyOwner {
+        pollContract.updatePlatformFee(_newFeePercentage);
+    }
+
+    /**
+     * @dev Update treasury address (owner only)
+     */
+    function updateTreasuryAddress(address _newTreasuryAddress) external onlyOwner {
+        pollContract.updateTreasuryAddress(_newTreasuryAddress);
+    }
+
+    /**
+     * @dev Get platform fee percentage
+     */
+    function getPlatformFeePercentage() external view returns (uint256) {
+        return pollContract.platformFeePercentage();
+    }
+
+    /**
+     * @dev Get treasury address
+     */
+    function getTreasuryAddress() external view returns (address) {
+        return pollContract.treasuryAddress();
+    }
+
+    /**
      * @dev Activate a poll (enables claiming)
      * @notice Legacy function - prefer using enableClaiming instead
      */
