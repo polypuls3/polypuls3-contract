@@ -1,5 +1,6 @@
 node_modules
 .env
+upgrade_logs/
 
 # Hardhat files
 /cache

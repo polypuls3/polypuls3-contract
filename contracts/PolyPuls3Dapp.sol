@@ -65,7 +65,7 @@ contract PolyPuls3Dapp is Initializable, UUPSUpgradeable, OwnableUpgradeable {
     // ==================== Poll Functions ====================
 
     /**
-     * @dev Creates a new poll
+     * @dev Creates a new poll funded with POL (native token)
      */
     function createPoll(
         string calldata _question,
@@ -90,6 +90,38 @@ contract PolyPuls3Dapp is Initializable, UUPSUpgradeable, OwnableUpgradeable {
             _projectId,
             _votingType,
             _visibility
+        );
+    }
+
+    /**
+     * @dev Creates a new poll funded with PULSE tokens
+     * @notice Caller must have approved PULSE spending to this contract before calling
+     */
+    function createPollWithPulse(
+        string calldata _question,
+        string[] calldata _options,
+        uint256 _durationInDays,
+        string calldata _category,
+        uint256 _projectId,
+        string calldata _votingType,
+        string calldata _visibility,
+        uint256 _pulseAmount
+    ) external returns (uint256) {
+        // Validate project exists if projectId is provided
+        if (_projectId > 0) {
+            require(projectContract.projectExists(_projectId), "Project does not exist");
+        }
+
+        return pollContract.createPollWithPulse(
+            msg.sender,
+            _question,
+            _options,
+            _durationInDays,
+            _category,
+            _projectId,
+            _votingType,
+            _visibility,
+            _pulseAmount
         );
     }
 
@@ -175,6 +207,20 @@ contract PolyPuls3Dapp is Initializable, UUPSUpgradeable, OwnableUpgradeable {
      */
     function updateTreasuryAddress(address _newTreasuryAddress) external onlyOwner {
         pollContract.updateTreasuryAddress(_newTreasuryAddress);
+    }
+
+    /**
+     * @dev Set PULSE token address (owner only)
+     */
+    function setPulseToken(address _pulseToken) external onlyOwner {
+        pollContract.setPulseToken(_pulseToken);
+    }
+
+    /**
+     * @dev Get PULSE token address
+     */
+    function getPulseToken() external view returns (address) {
+        return address(pollContract.pulseToken());
     }
 
     /**

@@ -2,10 +2,13 @@
   "name": "hardhat-project",
   "license": "MIT",
   "scripts": {
+    "compile": "npx hardhat compile",
     "get-child-addresses": "npx hardhat run scripts/get_child_addresses.js --network polygonAmoy",
     "deploy-modular": "mkdir -p upgrade_logs && npx hardhat run scripts/deploy_modular.js --network polygonAmoy | tee upgrade_logs/upgrade_$(date +%Y%m%d_%H%M%S).log",
     "upgrade-modular": "mkdir -p upgrade_logs && npx hardhat run scripts/upgrade_modular.js --network polygonAmoy | tee upgrade_logs/upgrade_$(date +%Y%m%d_%H%M%S).log",
-    "deploy-treasury": "npx hardhat run scripts/deploy_treasury.js --network polygonAmoy | tee upgrade_logs/upgrade_$(date +%Y%m%d_%H%M%S).log"
+    "deploy-treasury": "mkdir -p upgrade_logs && npx hardhat run scripts/deploy_treasury.js --network polygonAmoy | tee upgrade_logs/upgrade_$(date +%Y%m%d_%H%M%S).log",
+    "upgrade-treasury": "mkdir -p upgrade_logs && npx hardhat run scripts/upgrade_treasury.js --network polygonAmoy | tee upgrade_logs/upgrade_$(date +%Y%m%d_%H%M%S).log",
+    "configure-pulse": "npx hardhat run scripts/configure_pulse_token.js --network polygonAmoy"
   },
   "devDependencies": {
     "@nomicfoundation/hardhat-toolbox": "^4.0.0",

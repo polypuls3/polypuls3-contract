@@ -4,8 +4,12 @@ pragma solidity ^0.8.22;
 import "@openzeppelin/contracts-upgradeable/proxy/utils/Initializable.sol";
 import "@openzeppelin/contracts-upgradeable/proxy/utils/UUPSUpgradeable.sol";
 import "@openzeppelin/contracts-upgradeable/access/OwnableUpgradeable.sol";
+import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
+import "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
 
 contract PolyPuls3Poll is Initializable, UUPSUpgradeable, OwnableUpgradeable {
+    using SafeERC20 for IERC20;
+
     // Enums
     enum PollStatus {
         ACTIVE,              // Voting is active
@@ -13,6 +17,11 @@ contract PolyPuls3Poll is Initializable, UUPSUpgradeable, OwnableUpgradeable {
         CLAIMING_ENABLED,    // Voting ended, claiming is enabled
         CLAIMING_DISABLED,   // Voting ended, claiming is disabled
         CLOSED               // Poll closed, all rewards claimed, fees transferred
+    }
+
+    enum FundingToken {
+        POL,    // Native token (default for backward compatibility)
+        PULSE   // ERC20 PULSE token
     }
 
     // Structs
@@ -33,6 +42,8 @@ contract PolyPuls3Poll is Initializable, UUPSUpgradeable, OwnableUpgradeable {
         PollStatus status;   // New dedicated status field
         uint256 platformFeeAmount;  // Platform administration fee amount
         uint256 claimedRewards;     // Number of rewards claimed
+        FundingToken fundingToken;  // POL or PULSE
+        address rewardTokenAddress; // address(0) for POL, PULSE address for PULSE
     }
 
     struct PollResponse {
@@ -54,6 +65,9 @@ contract PolyPuls3Poll is Initializable, UUPSUpgradeable, OwnableUpgradeable {
     uint256 public platformFeePercentage; // Platform fee in basis points (e.g., 1000 = 10%)
     address public treasuryAddress;       // Address of the Treasury contract
 
+    // PULSE token support (added for ERC20 funding)
+    IERC20 public pulseToken;             // PULSE token contract
+
     // Events
     event PollCreated(uint256 indexed pollId, address indexed creator, string question, uint256 rewardPool);
     event PollResponseSubmitted(uint256 indexed pollId, address indexed respondent, uint256 optionIndex);
@@ -62,6 +76,8 @@ contract PolyPuls3Poll is Initializable, UUPSUpgradeable, OwnableUpgradeable {
     event PollClosed(uint256 indexed pollId, uint256 platformFeeTransferred);
     event PlatformFeeUpdated(uint256 newFeePercentage);
     event TreasuryAddressUpdated(address newTreasuryAddress);
+    event PulseTokenUpdated(address newPulseToken);
+    event PollFundedWithToken(uint256 indexed pollId, address indexed tokenAddress, uint256 totalAmount, uint256 rewardPool, uint256 platformFee);
 
     /// @custom:oz-upgrades-unsafe-allow constructor
     constructor() {
@@ -135,10 +151,68 @@ contract PolyPuls3Poll is Initializable, UUPSUpgradeable, OwnableUpgradeable {
             visibility: _visibility,
             status: PollStatus.ACTIVE,
             platformFeeAmount: platformFee,
-            claimedRewards: 0
+            claimedRewards: 0,
+            fundingToken: FundingToken.POL,
+            rewardTokenAddress: address(0)
         });
 
         emit PollCreated(pollId, _creator, _question, rewardPoolAmount);
+        return pollId;
+    }
+
+    /**
+     * @dev Creates a new poll funded with PULSE tokens
+     * @notice Caller must have approved PULSE spending before calling
+     */
+    function createPollWithPulse(
+        address _creator,
+        string calldata _question,
+        string[] calldata _options,
+        uint256 _durationInDays,
+        string calldata _category,
+        uint256 _projectId,
+        string calldata _votingType,
+        string calldata _visibility,
+        uint256 _pulseAmount
+    ) external returns (uint256) {
+        require(_options.length >= 2, "Poll must have at least 2 options");
+        require(_options.length <= 10, "Poll cannot have more than 10 options");
+        require(_durationInDays > 0, "Duration must be greater than 0");
+        require(_pulseAmount > 0, "Must provide PULSE for reward pool");
+        require(address(pulseToken) != address(0), "PULSE token not configured");
+
+        // Transfer PULSE from creator to contract
+        pulseToken.safeTransferFrom(_creator, address(this), _pulseAmount);
+
+        uint256 pollId = pollCount++;
+
+        // Calculate platform fee and reward pool
+        uint256 platformFee = (_pulseAmount * platformFeePercentage) / 10000;
+        uint256 rewardPoolAmount = _pulseAmount - platformFee;
+
+        polls[pollId] = Poll({
+            id: pollId,
+            creator: _creator,
+            question: _question,
+            options: _options,
+            createdAt: block.timestamp,
+            expiresAt: block.timestamp + (_durationInDays * 1 days),
+            rewardPool: rewardPoolAmount,
+            isActive: true,
+            totalResponses: 0,
+            category: _category,
+            projectId: _projectId,
+            votingType: _votingType,
+            visibility: _visibility,
+            status: PollStatus.ACTIVE,
+            platformFeeAmount: platformFee,
+            claimedRewards: 0,
+            fundingToken: FundingToken.PULSE,
+            rewardTokenAddress: address(pulseToken)
+        });
+
+        emit PollCreated(pollId, _creator, _question, rewardPoolAmount);
+        emit PollFundedWithToken(pollId, address(pulseToken), _pulseAmount, rewardPoolAmount, platformFee);
         return pollId;
     }
 
@@ -171,6 +245,7 @@ contract PolyPuls3Poll is Initializable, UUPSUpgradeable, OwnableUpgradeable {
     /**
      * @dev Claim reward for participating in a poll
      * @notice Claiming is controlled by the poll's status (must be CLAIMING_ENABLED)
+     * @notice Rewards are paid in the same token used to fund the poll (POL or PULSE)
      */
     function claimPollReward(address _claimer, uint256 _pollId) external pollExists(_pollId) {
         Poll storage poll = polls[_pollId];
@@ -185,8 +260,13 @@ contract PolyPuls3Poll is Initializable, UUPSUpgradeable, OwnableUpgradeable {
         response.rewardClaimed = true;
         poll.claimedRewards++;
 
-        (bool success, ) = _claimer.call{value: rewardAmount}("");
-        require(success, "Reward transfer failed");
+        // Transfer reward based on funding token type
+        if (poll.fundingToken == FundingToken.PULSE) {
+            pulseToken.safeTransfer(_claimer, rewardAmount);
+        } else {
+            (bool success, ) = _claimer.call{value: rewardAmount}("");
+            require(success, "Reward transfer failed");
+        }
 
         emit RewardClaimed(_pollId, _claimer, rewardAmount);
     }
@@ -276,6 +356,7 @@ contract PolyPuls3Poll is Initializable, UUPSUpgradeable, OwnableUpgradeable {
 
     /**
      * @dev Internal function to close a poll and transfer platform fee to treasury
+     * @notice Fees are transferred in the same token used to fund the poll (POL or PULSE)
      */
     function _closePoll(uint256 _pollId) internal {
         Poll storage poll = polls[_pollId];
@@ -286,10 +367,16 @@ contract PolyPuls3Poll is Initializable, UUPSUpgradeable, OwnableUpgradeable {
 
         // Transfer platform fee to treasury if treasury address is set
         if (treasuryAddress != address(0) && poll.platformFeeAmount > 0) {
-            (bool success, ) = treasuryAddress.call{value: poll.platformFeeAmount}(
-                abi.encodeWithSignature("receiveFee(uint256)", _pollId)
-            );
-            require(success, "Platform fee transfer failed");
+            if (poll.fundingToken == FundingToken.PULSE) {
+                // Transfer PULSE fee to treasury
+                pulseToken.safeTransfer(treasuryAddress, poll.platformFeeAmount);
+            } else {
+                // Transfer POL fee to treasury
+                (bool success, ) = treasuryAddress.call{value: poll.platformFeeAmount}(
+                    abi.encodeWithSignature("receiveFee(uint256)", _pollId)
+                );
+                require(success, "Platform fee transfer failed");
+            }
 
             emit PollClosed(_pollId, poll.platformFeeAmount);
         } else {
@@ -332,6 +419,16 @@ contract PolyPuls3Poll is Initializable, UUPSUpgradeable, OwnableUpgradeable {
         require(_newTreasuryAddress != address(0), "Invalid treasury address");
         treasuryAddress = _newTreasuryAddress;
         emit TreasuryAddressUpdated(_newTreasuryAddress);
+    }
+
+    /**
+     * @dev Set PULSE token address (only owner)
+     * @param _pulseToken Address of the PULSE ERC20 token contract
+     */
+    function setPulseToken(address _pulseToken) external onlyOwner {
+        require(_pulseToken != address(0), "Invalid PULSE token address");
+        pulseToken = IERC20(_pulseToken);
+        emit PulseTokenUpdated(_pulseToken);
     }
 
     // Legacy functions for backwards compatibility
